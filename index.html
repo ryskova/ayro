@@ -105,6 +105,7 @@ function setExam(id,v){const s=getSet(id);s.examDate=v||'';s.updatedAt=Date.now(
 const enc=s=>{let b='';new TextEncoder().encode(s).forEach(x=>b+=String.fromCharCode(x));return btoa(b)};
 const dec=c=>new TextDecoder().decode(Uint8Array.from(atob(c.replace(/\s/g,'')),ch=>ch.charCodeAt(0)));
 function toast(t,ms){const e=document.getElementById('st');e.innerHTML=t?'<span>'+esc(t)+'</span>':'';if(t&&ms)setTimeout(()=>{e.innerHTML=''},ms)}
+async function ghErr(r,step){let m='';try{m=(await r.json()).message||''}catch(e){}return new Error('GitHub ('+step+') '+r.status+(m?': '+m:''))}
 function mergeStats(x,y){if(!x&&!y)return undefined;const r={...(x||{})};for(const k in (y||{})){if(!r[k]||y[k].t>r[k].t)r[k]=y[k]}return r}
 function merge(a,b){
   const m=new Map();
@@ -125,7 +126,7 @@ async function sync(manual){
       let sha,remote=null;
       const r=await fetch(url+(cfg.branch?'?ref='+encodeURIComponent(cfg.branch):''),{headers:h,cache:'no-store'});
       if(r.status===200){const j=await r.json();sha=j.sha;remote=JSON.parse(dec(j.content))}
-      else if(r.status!==404)throw new Error('GitHub vrátil '+r.status);
+      else if(r.status!==404)throw await ghErr(r,'čtení');
       const merged=remote?merge(data,remote):data;
       data=merged;try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}
       if(!remote||JSON.stringify(remote)!==JSON.stringify(merged)){
@@ -133,14 +134,14 @@ async function sync(manual){
         if(sha)body.sha=sha;if(cfg.branch)body.branch=cfg.branch;
         const p=await fetch(url,{method:'PUT',headers:h,body:JSON.stringify(body)});
         if(p.status===409||p.status===422)continue;
-        if(!p.ok)throw new Error('GitHub vrátil '+p.status);
+        if(!p.ok)throw await ghErr(p,'zápis');
       }
       toast('Synchronizováno ✓',2000);
       if(view.name!=='quiz')render();
       return;
     }
     throw new Error('konflikt, zkus to znovu');
-  }catch(e){toast(e instanceof TypeError?'Bez připojení – synchronizace proběhne později':'Chyba synchronizace: '+e.message,4000)}
+  }catch(e){toast(e instanceof TypeError?'Bez připojení – synchronizace proběhne později':'Chyba synchronizace: '+e.message,9000)}
 }
 
 /* ---------- Import ---------- */
@@ -284,12 +285,12 @@ function settings(){
   <label for="r">Repozitář (uživatel/repo)</label><input id="r" value="${esc(cfg.repo||'')}" placeholder="jmeno/ayro" autocapitalize="off" autocomplete="off">
   <label for="p">Soubor s daty</label><input id="p" value="${esc(cfg.path||'ayro-data.json')}" autocapitalize="off">
   <label for="b">Větev (nepovinné)</label><input id="b" value="${esc(cfg.branch||'')}" placeholder="main" autocapitalize="off">
-  <label for="t">Personal access token</label><input id="t" type="password" value="${esc(cfg.token||'')}" autocomplete="off">
+  <label for="t">Personal access token</label><input id="t" type="password" value="${esc(cfg.token||'')}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
   <div class="row" style="margin-top:12px"><button class="p" onclick="saveCfg()">Uložit a synchronizovat</button></div>`;
 }
 function saveCfg(){
   const g=i=>document.getElementById(i).value.trim();
-  cfg={repo:g('r'),path:g('p')||'ayro-data.json',branch:g('b'),token:g('t')};
+  cfg={repo:g('r'),path:g('p')||'ayro-data.json',branch:g('b'),token:g('t').replace(/\s/g,'')};
   localStorage.setItem(CFG,JSON.stringify(cfg));go({name:'home'});sync(true);
 }
 
