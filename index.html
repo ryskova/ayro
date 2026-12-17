@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6e66">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ayro">
+<title>Ayro</title>
+<style>
+:root{--bg:#f2f4f1;--card:#fff;--ink:#17201f;--mute:#5d6b69;--line:#d9e0dd;--acc:#0f6e66;--acc-ink:#fff;--ok:#2b7a4b;--okbg:#e1f2e7;--bad:#b83a32;--badbg:#f8e2df}
+@media (prefers-color-scheme:dark){:root{--bg:#121716;--card:#1b2220;--ink:#e8eeec;--mute:#93a39f;--line:#2e3a37;--acc:#4fc0b4;--acc-ink:#07201d;--ok:#6fd195;--okbg:#18362a;--bad:#ff8a80;--badbg:#3d201d}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#app{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.7rem;margin:.2em 0 .1em;letter-spacing:-.02em}
+h2{font-size:1.2rem;margin:.2em 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.mute{color:var(--mute);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 14px;cursor:pointer}
+button.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+button.d{color:var(--bad)}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.set{cursor:pointer}
+.set:hover{border-color:var(--acc)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.opt{display:flex;gap:10px;width:100%;text-align:left;margin:8px 0;padding:12px;align-items:flex-start}
+.opt b{min-width:1.4em}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.bad{background:var(--badbg);border-color:var(--bad)}
+.opt:disabled{opacity:1;cursor:default}
+.fb{padding:10px 12px;border-radius:10px;margin:10px 0}
+.fb.ok{background:var(--okbg);color:var(--ok)}
+.fb.bad{background:var(--badbg);color:var(--bad)}
+.fb span{color:var(--ink)}
+textarea,input{width:100%;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}
+textarea{min-height:240px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem}
+label{display:block;margin:10px 0 4px;font-weight:600}
+.big{font-size:2.4rem;font-weight:700;letter-spacing:-.03em}
+.hist{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+.tag{font-size:.75rem;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--mute)}
+.brand{display:flex;align-items:center;gap:10px}
+#splash{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 38%,#18907f 0,#0f6e66 48%,#093f3b 100%);color:#fff;transition:opacity .5s ease,visibility .5s;cursor:pointer}
+#splash.out{opacity:0;visibility:hidden}
+#splash .a{stroke-dasharray:130;stroke-dashoffset:130;animation:draw .7s .2s ease forwards}
+#splash .c{stroke-dasharray:32;stroke-dashoffset:32;animation:draw .4s .85s ease forwards}
+#splash .tile{animation:pop .6s ease both}
+#splash .w{font-size:2.6rem;font-weight:700;letter-spacing:.05em;opacity:0;animation:rise .6s 1s ease forwards}
+#splash .t{font-size:.95rem;letter-spacing:.08em;color:rgba(255,255,255,.78);opacity:0;animation:rise .6s 1.25s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#splash *{animation-duration:.01s!important;animation-delay:0s!important}}
+#st{position:fixed;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));text-align:center;pointer-events:none}
+#st span{background:var(--ink);color:var(--bg);font-size:.8rem;padding:4px 10px;border-radius:12px;opacity:.85}
+</style>
+</head>
+<body>
+<div id="splash" role="presentation" onclick="hideSplash()">
+<svg width="132" height="132" viewBox="0 0 100 100" aria-hidden="true"><rect class="tile" width="100" height="100" rx="24" fill="rgba(255,255,255,.14)"/><path class="a" d="M24 78 50 22 76 78" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path class="c" d="M40 62l8 8 11-15" fill="none" stroke="#ffc857" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="w">Ayro</div><div class="t">UČENÍ NA ZKOUŠKY</div></div>
+<div id="app"></div>
+<div id="st"></div>
+<script>
+const LOGO=n=>`<svg width="${n}" height="${n}" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#0f6e66"/><path d="M24 78 50 22 76 78" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 62l8 8 11-15" fill="none" stroke="#ffc857" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function hideSplash(){const e=document.getElementById('splash');if(!e)return;e.classList.add('out');setTimeout(()=>e.remove(),600)}
+const LS='testik-data', CFG='testik-cfg';
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L='ABCDEF';
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=t=>new Date(t).toLocaleDateString('cs-CZ',{day:'numeric',month:'numeric',year:'numeric'});
+
+let data=loadData(), cfg=loadCfg(), view={name:'home'}, showArch=false, tmr;
+function loadData(){try{return JSON.parse(localStorage.getItem(LS))||{sets:[],attempts:[]}}catch(e){return{sets:[],attempts:[]}}}
+function loadCfg(){try{return JSON.parse(localStorage.getItem(CFG))||{}}catch(e){return{}}}
+function save(){try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}scheduleSync()}
+const getSet=id=>data.sets.find(s=>s.id===id);
+const liveSets=()=>data.sets.filter(s=>!s.deleted);
+const attemptsOf=id=>data.attempts.filter(a=>a.setId===id).sort((a,b)=>a.date-b.date);
+const pct=a=>Math.round(100*a.correct/a.total);
+const MASTER=2;
+const stat=(s,i)=>(s.stats&&s.stats[i])||{a:0,w:0,s:0,t:0};
+const isWeak=(s,i)=>{const t=stat(s,i);return t.w>0&&t.s<MASTER};
+const isMastered=(s,i)=>stat(s,i).s>=MASTER;
+const rank=(s,i)=>isWeak(s,i)?0:stat(s,i).a===0?1:2;
+const weakList=s=>s.questions.map((_,i)=>i).filter(i=>isWeak(s,i)).sort((a,b)=>stat(s,b).w-stat(s,a).w);
+const daysLeft=s=>{if(!s.examDate)return null;const d=new Date(s.examDate+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);return Math.round((d-n)/864e5)};
+const dnu=n=>n===1?'1 den':(n>=2&&n<=4)?n+' dny':n+' dní';
+const trunc=t=>t.length>70?t.slice(0,70)+'…':t;
+const byExam=(a,b)=>{const f=s=>{const d=daysLeft(s);return d===null||d<0?1e9:d};return f(a)-f(b)};
+const examTag=s=>{const d=daysLeft(s);return d===null||d<0?'':`<span class="tag">zkouška ${d===0?'dnes':'za '+dnu(d)}</span>`};
+function setExam(id,v){const s=getSet(id);s.examDate=v||'';s.updatedAt=Date.now();save();render()}
+
+/* ---------- GitHub sync ---------- */
+const enc=s=>{let b='';new TextEncoder().encode(s).forEach(x=>b+=String.fromCharCode(x));return btoa(b)};
+const dec=c=>new TextDecoder().decode(Uint8Array.from(atob(c.replace(/\s/g,'')),ch=>ch.charCodeAt(0)));
+function toast(t,ms){const e=document.getElementById('st');e.innerHTML=t?'<span>'+esc(t)+'</span>':'';if(t&&ms)setTimeout(()=>{e.innerHTML=''},ms)}
+function mergeStats(x,y){if(!x&&!y)return undefined;const r={...(x||{})};for(const k in (y||{})){if(!r[k]||y[k].t>r[k].t)r[k]=y[k]}return r}
+function merge(a,b){
+  const m=new Map();
+  [...a.sets,...b.sets].forEach(s=>{const o=m.get(s.id);if(!o){m.set(s.id,s);return}const w=s.updatedAt>o.updatedAt?s:o,l=w===s?o:s;m.set(s.id,{...w,stats:mergeStats(w.stats,l.stats)})});
+  const at=new Map();[...a.attempts,...b.attempts].forEach(x=>{const o=at.get(x.id);const dx=x.done?1:0,do_=o?(o.done?1:0):0;if(!o||dx>do_||(dx===do_&&(x.rounds||1)>=(o.rounds||1)))at.set(x.id,x)});
+  const srt=(x,y)=>x.id<y.id?-1:1;
+  return{sets:[...m.values()].sort(srt),attempts:[...at.values()].sort(srt)};
+}
+function scheduleSync(){clearTimeout(tmr);tmr=setTimeout(sync,1500)}
+async function sync(manual){
+  if(!cfg.token||!cfg.repo){if(manual)toast('Nejdřív vyplň nastavení GitHubu',3000);return}
+  if(navigator.onLine===false){toast('Offline – změny se odešlou po připojení',3000);return}
+  const url=`https://api.github.com/repos/${cfg.repo}/contents/${cfg.path||'ayro-data.json'}`;
+  const h={Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json'};
+  toast('Synchronizuji…');
+  try{
+    for(let t=0;t<3;t++){
+      let sha,remote=null;
+      const r=await fetch(url+(cfg.branch?'?ref='+encodeURIComponent(cfg.branch):''),{headers:h,cache:'no-store'});
+      if(r.status===200){const j=await r.json();sha=j.sha;remote=JSON.parse(dec(j.content))}
+      else if(r.status!==404)throw new Error('GitHub vrátil '+r.status);
+      const merged=remote?merge(data,remote):data;
+      data=merged;try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}
+      if(!remote||JSON.stringify(remote)!==JSON.stringify(merged)){
+        const body={message:'Ayro sync',content:enc(JSON.stringify(merged))};
+        if(sha)body.sha=sha;if(cfg.branch)body.branch=cfg.branch;
+        const p=await fetch(url,{method:'PUT',headers:h,body:JSON.stringify(body)});
+        if(p.status===409||p.status===422)continue;
+        if(!p.ok)throw new Error('GitHub vrátil '+p.status);
+      }
+      toast('Synchronizováno ✓',2000);
+      if(view.name!=='quiz')render();
+      return;
+    }
+    throw new Error('konflikt, zkus to znovu');
+  }catch(e){toast(e instanceof TypeError?'Bez připojení – synchronizace proběhne později':'Chyba synchronizace: '+e.message,4000)}
+}
+
+/* ---------- Import ---------- */
+function parseSets(txt){
+  let j=JSON.parse(txt.trim().replace(/^```(?:json)?/i,'').replace(/```$/,''));
+  if(!Array.isArray(j))j=[j];
+  return j.map((s,si)=>{
+    if(!s.title||!Array.isArray(s.questions)||!s.questions.length)throw new Error('Set č. '+(si+1)+' nemá název nebo otázky');
+    const questions=s.questions.map((q,i)=>{
+      const o=q.options||q.odpovedi;
+      if(!q.q||!Array.isArray(o)||o.length<2)throw new Error(`Otázka ${i+1} v setu „${s.title}“ je neúplná`);
+      let c=q.correct;
+      if(typeof c==='string'&&/^[A-Fa-f]$/.test(c.trim()))c=L.indexOf(c.trim().toUpperCase());
+      c=Number(c);
+      if(!Number.isInteger(c)||c<0||c>=o.length)throw new Error(`Otázka ${i+1} v setu „${s.title}“ má špatně správnou odpověď`);
+      return{q:String(q.q),options:o.map(String),correct:c,explanation:q.explanation?String(q.explanation):''};
+    });
+    return{id:uid(),title:String(s.title),archived:false,deleted:false,questions,created:Date.now(),updatedAt:Date.now()};
+  });
+}
+
+/* ---------- Quiz logic ---------- */
+function start(id,mode,idx){
+  const s=getSet(id),all=idx||s.questions.map((_,i)=>i);
+  view={name:'quiz',setId:id,mode:mode||'full',round:1,queue:shuffle(all),pos:0,wrong:[],firstCorrect:0,total:all.length,answered:null,perm:null,attemptId:null,phase:'q'};
+}
+function answer(k){
+  const s=getSet(view.setId),qi=view.queue[view.pos],q=s.questions[qi];
+  view.answered=k;
+  const ok=view.perm[k]===q.correct,st=s.stats||(s.stats={}),t=st[qi]||(st[qi]={a:0,w:0,s:0,t:0});
+  t.a++;t.t=Date.now();
+  if(ok){t.s++;if(view.round===1)view.firstCorrect++}
+  else{t.w++;t.s=0;view.wrong.push(qi)}
+  save();
+  render();
+}
+function next(){
+  view.pos++;view.answered=null;view.perm=null;
+  if(view.pos>=view.queue.length){
+    if(view.round===1&&view.mode==='full'){
+      view.attemptId=uid();
+      data.attempts.push({id:view.attemptId,setId:view.setId,date:Date.now(),correct:view.firstCorrect,total:view.total,rounds:1,done:view.wrong.length===0});
+      save();
+    }
+    view.phase=view.wrong.length?'roundEnd':'done';
+    if(view.phase==='done'&&view.round>1&&view.mode==='full')bumpRounds();
+  }
+  render();
+}
+function bumpRounds(){const a=data.attempts.find(x=>x.id===view.attemptId);if(a){a.rounds=view.round;a.done=true;save()}}
+function nextRound(){
+  view.round++;view.queue=shuffle(view.wrong);view.wrong=[];view.pos=0;view.phase='q';view.answered=null;view.perm=null;
+  render();
+}
+
+/* ---------- Views ---------- */
+function render(){
+  const app=document.getElementById('app');
+  app.innerHTML=({home,detail,quiz,imp,settings})[view.name]();
+  window.scrollTo(0,0);
+}
+function go(v){view=v;render()}
+
+function home(){
+  const live=liveSets(),act=live.filter(s=>!s.archived),arch=live.filter(s=>s.archived);
+  const list=(showArch?arch:act).slice().sort(byExam).map(s=>{
+    const at=attemptsOf(s.id),last=at[at.length-1];
+    return `<div class="card set" onclick="go({name:'detail',id:'${s.id}'})">
+      <div class="row"><h2 class="sp">${esc(s.title)}</h2>${examTag(s)}${s.archived?'<span class="tag">archiv</span>':''}</div>
+      <div class="mute">${s.questions.length} otázek · ${at.length?`naposledy ${fmt(last.date)}: napoprvé ${pct(last)} % → ${last.done?'100 % ✓':'nedokončeno'} · ${at.length}×`:'zatím nezkoušeno'}</div>
+      ${last?`<div class="bar"><i style="width:${pct(last)}%"></i></div>`:''}</div>`;
+  }).join('');
+  return `<div class="top"><h1 class="brand">${LOGO(34)}Ayro</h1><div class="row"><button onclick="sync(true)">Sync</button><button onclick="go({name:'settings'})">Nastavení</button></div></div>
+  <div class="row"><button class="p" onclick="go({name:'imp'})">+ Nový set</button><div class="sp"></div>
+  <button onclick="showArch=!showArch;render()">${showArch?'Zpět na aktivní':'Archiv ('+arch.length+')'}</button></div>
+  ${list||`<div class="card mute">${showArch?'Archiv je prázdný.':'Zatím tu není žádný set. Vlož ho přes „Nový set“.'}</div>`}`;
+}
+
+function detail(){
+  const s=getSet(view.id);if(!s)return home();
+  const at=attemptsOf(s.id),last=at[at.length-1],best=at.length?Math.max(...at.map(pct)):null,mast=at.filter(a=>a.done).length;
+  const weak=weakList(s),dl=daysLeft(s),all=s.questions.map((_,i)=>i),unm=all.filter(i=>!isMastered(s,i));
+  const perDay=dl>0&&unm.length?Math.max(1,Math.ceil(unm.length/dl)):0;
+  const daily=[...unm].sort((a,b)=>rank(s,a)-rank(s,b)).slice(0,perDay);
+  const extra=(weak.length?`<button onclick="start('${s.id}','weak',${JSON.stringify(weak)});render()">Slabá místa (${weak.length})</button>`:'')+(perDay?`<button onclick="start('${s.id}','daily',${JSON.stringify(daily)});render()">Denní dávka (${daily.length})</button>`:'');
+  const plan=`<div class="card"><h2>Zkouška</h2><div class="row"><input type="date" value="${esc(s.examDate||'')}" style="width:auto" onchange="setExam('${s.id}',this.value)">${s.examDate?`<button onclick="setExam('${s.id}','')">Zrušit termín</button>`:''}</div>
+  ${dl===null?'<p class="mute">Zadej termín a spočítám, kolik otázek denně stihnout.</p>':dl<0?'<p class="mute">Termín už uplynul.</p>':dl===0?`<p><b>Zkouška je dnes.</b> Zvládnuto ${all.length-unm.length} z ${all.length} otázek.</p>`:`<p><b>Za ${dnu(dl)}.</b> Zvládnuto ${all.length-unm.length} z ${all.length} otázek (2× po sobě správně). ${unm.length?`Doporučuju asi <b>${perDay} otázek denně</b>.`:'Všechno zvládnuto, stačí občas zopakovat.'}</p>`}</div>`;
+  const weakCard=weak.length?`<div class="card"><h2>Slabá místa (${weak.length})</h2>${weak.slice(0,5).map(i=>`<div class="hist"><span>${esc(trunc(s.questions[i].q))}</span><span class="mute">${stat(s,i).w}× špatně</span></div>`).join('')}<div class="mute" style="margin-top:6px">Otázka přestane být slabá, až ji dáš 2× po sobě správně.</div></div>`:'';
+  return `<div class="top"><button onclick="go({name:'home'})">← Sety</button></div>
+  <h1>${esc(s.title)}</h1><div class="mute">${s.questions.length} otázek${s.archived?' · v archivu':''}</div>
+  <div class="card"><div class="row"><div><div class="big">${mast}×</div><div class="mute">dotaženo na 100 %</div></div>
+  <div class="sp"></div><div style="text-align:right"><div class="big">${best!==null?best+' %':'–'}</div><div class="mute">nejlepší napoprvé (pokusů: ${at.length})</div></div></div></div>
+  <div class="row"><button class="p" onclick="start('${s.id}');render()">Spustit test</button>${extra}
+  <button onclick="toggleArch('${s.id}')">${s.archived?'Vrátit z archivu':'Archivovat'}</button>
+  <button class="d" onclick="delSet('${s.id}')">Smazat</button></div>
+  ${plan}${weakCard}
+  ${at.length?`<div class="card"><h2>Historie</h2>${at.slice().reverse().slice(0,15).map(a=>`<div class="hist"><span>${fmt(a.date)}</span><span>napoprvé ${pct(a)} % → ${a.done?(a.rounds>1?'100 % ✓ po '+a.rounds+' kolech':'100 % ✓'):'nedokončeno'}</span></div>`).join('')}</div>`:''}`;
+}
+function toggleArch(id){const s=getSet(id);s.archived=!s.archived;s.updatedAt=Date.now();save();go({name:'home'})}
+function delSet(id){if(!confirm('Opravdu smazat set i s historií?'))return;const s=getSet(id);s.deleted=true;s.updatedAt=Date.now();data.attempts=data.attempts.filter(a=>a.setId!==id);save();go({name:'home'})}
+
+function quiz(){
+  const s=getSet(view.setId);
+  if(view.phase==='roundEnd')return `<div class="card"><h2>Kolo ${view.round} hotovo</h2>
+    <p>${view.round===1?`Napoprvé správně: <b>${view.firstCorrect} z ${view.total}</b> (${Math.round(100*view.firstCorrect/view.total)} %).`:''}
+    Zbývá ${view.wrong.length} chybných otázek, projdeme je znovu.</p>
+    <div class="row"><button class="p" onclick="nextRound()">Pokračovat</button><button onclick="go({name:'detail',id:'${s.id}'})">Ukončit</button></div></div>`;
+  if(view.phase==='done')return `<div class="card"><h2>Hotovo 🎉</h2>
+    <p>Napoprvé správně: <b>${view.firstCorrect} z ${view.total}</b> (${Math.round(100*view.firstCorrect/view.total)} %)${view.round>1?`.<br>Na 100 % jsi to dotáhla po ${view.round} kolech.`:'. Bez jediné chyby!'}</p>
+    <div class="row"><button class="p" onclick="start('${s.id}');render()">Znovu celý set</button><button onclick="go({name:'detail',id:'${s.id}'})">Zpět na set</button></div></div>`;
+  const q=s.questions[view.queue[view.pos]];
+  if(!view.perm)view.perm=shuffle(q.options.map((_,i)=>i));
+  const a=view.answered,right=a!==null&&view.perm[a]===q.correct;
+  const opts=view.perm.map((oi,k)=>{
+    let c='';if(a!==null){if(oi===q.correct)c='ok';else if(k===a)c='bad'}
+    return `<button class="opt ${c}" ${a!==null?'disabled':''} onclick="answer(${k})"><b>${L[k]}</b><span>${esc(q.options[oi])}</span></button>`;
+  }).join('');
+  const corrK=view.perm.indexOf(q.correct);
+  return `<div class="top"><button onclick="if(confirm('Ukončit test? Dosavadní výsledek se neuloží, pokud jsi nedokončila první kolo.'))go({name:'detail',id:'${s.id}'})">✕</button>
+    <span class="mute">${view.mode==='weak'?'Slabá místa · ':view.mode==='daily'?'Denní dávka · ':''}${view.round>1?'Opakování chyb · ':''}${view.pos+1} / ${view.queue.length}</span></div>
+  <div class="bar" style="margin:0 0 14px"><i style="width:${100*view.pos/view.queue.length}%"></i></div>
+  <h2 style="font-size:1.25rem;line-height:1.35">${esc(q.q)}</h2>${opts}
+  ${a!==null?`<div class="fb ${right?'ok':'bad'}"><b>${right?'Správně':'Špatně'}</b>${right?'':` – správná odpověď je <b>${L[corrK]}</b>`}${q.explanation?`<br><span>${esc(q.explanation)}</span>`:''}</div>
+  <button class="p" style="width:100%" onclick="next()">Další</button>`:''}`;
+}
+
+function imp(){
+  return `<div class="top"><button onclick="go({name:'home'})">← Zpět</button></div><h1>Nový set</h1>
+  <p class="mute">Vlož JSON, který ti vytvořím v chatu. Můžeš vložit i víc setů najednou (pole).</p>
+  <textarea id="j" placeholder='{"title":"Dějepis – 1. světová válka","questions":[{"q":"Kdy začala?","options":["1912","1914","1916","1918"],"correct":"B","explanation":"Atentát v Sarajevu, červen 1914."}]}'></textarea>
+  <div class="row" style="margin-top:10px"><button class="p" onclick="doImport()">Přidat</button></div><p id="err" style="color:var(--bad)"></p>`;
+}
+function doImport(){
+  try{const n=parseSets(document.getElementById('j').value);data.sets.push(...n);save();go({name:'home'});toast('Přidáno sad: '+n.length,2500)}
+  catch(e){document.getElementById('err').textContent='Nepodařilo se načíst: '+e.message}
+}
+
+function settings(){
+  return `<div class="top"><button onclick="go({name:'home'})">← Zpět</button></div><h1>Nastavení synchronizace</h1>
+  <p class="mute">Data se ukládají do souboru v tvém GitHub repozitáři. Token zůstává jen v tomto zařízení, na každém zařízení ho zadej zvlášť.</p>
+  <label for="r">Repozitář (uživatel/repo)</label><input id="r" value="${esc(cfg.repo||'')}" placeholder="jmeno/ayro" autocapitalize="off" autocomplete="off">
+  <label for="p">Soubor s daty</label><input id="p" value="${esc(cfg.path||'ayro-data.json')}" autocapitalize="off">
+  <label for="b">Větev (nepovinné)</label><input id="b" value="${esc(cfg.branch||'')}" placeholder="main" autocapitalize="off">
+  <label for="t">Personal access token</label><input id="t" type="password" value="${esc(cfg.token||'')}" autocomplete="off">
+  <div class="row" style="margin-top:12px"><button class="p" onclick="saveCfg()">Uložit a synchronizovat</button></div>`;
+}
+function saveCfg(){
+  const g=i=>document.getElementById(i).value.trim();
+  cfg={repo:g('r'),path:g('p')||'ayro-data.json',branch:g('b'),token:g('t')};
+  localStorage.setItem(CFG,JSON.stringify(cfg));go({name:'home'});sync(true);
+}
+
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view.name!=='quiz')sync()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.addEventListener('online',()=>sync());
+render();sync();
+setTimeout(hideSplash,2200);
+</script>
+</body>
+</html>
