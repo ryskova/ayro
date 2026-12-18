@@ -60,6 +60,11 @@ label{display:block;margin:10px 0 4px;font-weight:600}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#splash *{animation-duration:.01s!important;animation-delay:0s!important}}
+.navs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.dot{min-width:34px;padding:4px 8px;border-radius:8px;font-size:.85rem}
+.dot.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.dot.cur{outline:2px solid var(--ink);outline-offset:1px}
+.opt.sel{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
 #st{position:fixed;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));text-align:center;pointer-events:none}
 #st span{background:var(--ink);color:var(--bg);font-size:.8rem;padding:4px 10px;border-radius:12px;opacity:.85}
 </style>
@@ -89,6 +94,9 @@ const liveSets=()=>data.sets.filter(s=>!s.deleted);
 const attemptsOf=id=>data.attempts.filter(a=>a.setId===id).sort((a,b)=>a.date-b.date);
 const pct=a=>Math.round(100*a.correct/a.total);
 const MASTER=2;
+let examTimer;
+const mmss=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+const histText=a=>a.mode==='exam'?`🎓 zkouška ${pct(a)} % (${a.correct}/${a.total})${a.sec?' · '+mmss(a.sec):''}`:`📖 napoprvé ${pct(a)} % → ${a.done?(a.rounds>1?'100 % ✓ po '+a.rounds+' kolech':'100 % ✓'):'nedokončeno'}`;
 const stat=(s,i)=>(s.stats&&s.stats[i])||{a:0,w:0,s:0,t:0};
 const isWeak=(s,i)=>{const t=stat(s,i);return t.w>0&&t.s<MASTER};
 const isMastered=(s,i)=>stat(s,i).s>=MASTER;
@@ -137,7 +145,7 @@ async function sync(manual){
         if(!p.ok)throw await ghErr(p,'zápis');
       }
       toast('Synchronizováno ✓',2000);
-      if(view.name!=='quiz')render();
+      if(view.name!=='quiz'&&view.name!=='exam')render();
       return;
     }
     throw new Error('konflikt, zkus to znovu');
@@ -200,10 +208,10 @@ function nextRound(){
 /* ---------- Views ---------- */
 function render(){
   const app=document.getElementById('app');
-  app.innerHTML=({home,detail,quiz,imp,settings})[view.name]();
+  app.innerHTML=({home,detail,quiz,imp,settings,exam:examV,examsetup:examSetup})[view.name]();
   window.scrollTo(0,0);
 }
-function go(v){view=v;render()}
+function go(v){clearInterval(examTimer);view=v;render()}
 
 function home(){
   const live=liveSets(),act=live.filter(s=>!s.archived),arch=live.filter(s=>s.archived);
@@ -211,7 +219,7 @@ function home(){
     const at=attemptsOf(s.id),last=at[at.length-1];
     return `<div class="card set" onclick="go({name:'detail',id:'${s.id}'})">
       <div class="row"><h2 class="sp">${esc(s.title)}</h2>${examTag(s)}${s.archived?'<span class="tag">archiv</span>':''}</div>
-      <div class="mute">${s.questions.length} otázek · ${at.length?`naposledy ${fmt(last.date)}: napoprvé ${pct(last)} % → ${last.done?'100 % ✓':'nedokončeno'} · ${at.length}×`:'zatím nezkoušeno'}</div>
+      <div class="mute">${s.questions.length} otázek · ${at.length?`naposledy ${fmt(last.date)}: ${last.mode==='exam'?'zkouška '+pct(last)+' %':'napoprvé '+pct(last)+' % → '+(last.done?'100 % ✓':'nedokončeno')} · ${at.length}×`:'zatím nezkoušeno'}</div>
       ${last?`<div class="bar"><i style="width:${pct(last)}%"></i></div>`:''}</div>`;
   }).join('');
   return `<div class="top"><h1 class="brand">${LOGO(34)}Ayro</h1><div class="row"><button onclick="sync(true)">Sync</button><button onclick="go({name:'settings'})">Nastavení</button></div></div>
@@ -222,7 +230,7 @@ function home(){
 
 function detail(){
   const s=getSet(view.id);if(!s)return home();
-  const at=attemptsOf(s.id),last=at[at.length-1],best=at.length?Math.max(...at.map(pct)):null,mast=at.filter(a=>a.done).length;
+  const at=attemptsOf(s.id),last=at[at.length-1],ex=at.filter(a=>a.mode==='exam'),best=ex.length?Math.max(...ex.map(pct)):null,mast=at.filter(a=>a.done&&a.mode!=='exam').length;
   const weak=weakList(s),dl=daysLeft(s),all=s.questions.map((_,i)=>i),unm=all.filter(i=>!isMastered(s,i));
   const perDay=dl>0&&unm.length?Math.max(1,Math.ceil(unm.length/dl)):0;
   const daily=[...unm].sort((a,b)=>rank(s,a)-rank(s,b)).slice(0,perDay);
@@ -232,13 +240,13 @@ function detail(){
   const weakCard=weak.length?`<div class="card"><h2>Slabá místa (${weak.length})</h2>${weak.slice(0,5).map(i=>`<div class="hist"><span>${esc(trunc(s.questions[i].q))}</span><span class="mute">${stat(s,i).w}× špatně</span></div>`).join('')}<div class="mute" style="margin-top:6px">Otázka přestane být slabá, až ji dáš 2× po sobě správně.</div></div>`:'';
   return `<div class="top"><button onclick="go({name:'home'})">← Sety</button></div>
   <h1>${esc(s.title)}</h1><div class="mute">${s.questions.length} otázek${s.archived?' · v archivu':''}</div>
-  <div class="card"><div class="row"><div><div class="big">${mast}×</div><div class="mute">dotaženo na 100 %</div></div>
-  <div class="sp"></div><div style="text-align:right"><div class="big">${best!==null?best+' %':'–'}</div><div class="mute">nejlepší napoprvé (pokusů: ${at.length})</div></div></div></div>
-  <div class="row"><button class="p" onclick="start('${s.id}');render()">Spustit test</button>${extra}
+  <div class="card"><div class="row"><div><div class="big">${mast}×</div><div class="mute">Study: dotaženo na 100 %</div></div>
+  <div class="sp"></div><div style="text-align:right"><div class="big">${best!==null?best+' %':'–'}</div><div class="mute">nejlepší zkouška (${ex.length}×)</div></div></div></div>
+  <div class="row"><button class="p" onclick="start('${s.id}');render()">📖 Study mode</button><button class="p" onclick="go({name:'examsetup',id:'${s.id}'})">🎓 Exam mode</button>${extra}
   <button onclick="toggleArch('${s.id}')">${s.archived?'Vrátit z archivu':'Archivovat'}</button>
   <button class="d" onclick="delSet('${s.id}')">Smazat</button></div>
   ${plan}${weakCard}
-  ${at.length?`<div class="card"><h2>Historie</h2>${at.slice().reverse().slice(0,15).map(a=>`<div class="hist"><span>${fmt(a.date)}</span><span>napoprvé ${pct(a)} % → ${a.done?(a.rounds>1?'100 % ✓ po '+a.rounds+' kolech':'100 % ✓'):'nedokončeno'}</span></div>`).join('')}</div>`:''}`;
+  ${at.length?`<div class="card"><h2>Historie</h2>${at.slice().reverse().slice(0,15).map(a=>`<div class="hist"><span>${fmt(a.date)}</span><span>${histText(a)}</span></div>`).join('')}</div>`:''}`;
 }
 function toggleArch(id){const s=getSet(id);s.archived=!s.archived;s.updatedAt=Date.now();save();go({name:'home'})}
 function delSet(id){if(!confirm('Opravdu smazat set i s historií?'))return;const s=getSet(id);s.deleted=true;s.updatedAt=Date.now();data.attempts=data.attempts.filter(a=>a.setId!==id);save();go({name:'home'})}
@@ -261,13 +269,78 @@ function quiz(){
   }).join('');
   const corrK=view.perm.indexOf(q.correct);
   return `<div class="top"><button onclick="if(confirm('Ukončit test? Dosavadní výsledek se neuloží, pokud jsi nedokončila první kolo.'))go({name:'detail',id:'${s.id}'})">✕</button>
-    <span class="mute">${view.mode==='weak'?'Slabá místa · ':view.mode==='daily'?'Denní dávka · ':''}${view.round>1?'Opakování chyb · ':''}${view.pos+1} / ${view.queue.length}</span></div>
+    <span class="mute">${view.mode==='weak'?'Slabá místa · ':view.mode==='daily'?'Denní dávka · ':view.mode==='fix'?'Chyby ze zkoušky · ':''}${view.round>1?'Opakování chyb · ':''}${view.pos+1} / ${view.queue.length}</span></div>
   <div class="bar" style="margin:0 0 14px"><i style="width:${100*view.pos/view.queue.length}%"></i></div>
   <h2 style="font-size:1.25rem;line-height:1.35">${esc(q.q)}</h2>${opts}
   ${a!==null?`<div class="fb ${right?'ok':'bad'}"><b>${right?'Správně':'Špatně'}</b>${right?'':` – správná odpověď je <b>${L[corrK]}</b>`}${q.explanation?`<br><span>${esc(q.explanation)}</span>`:''}</div>
   <button class="p" style="width:100%" onclick="next()">Další</button>`:''}`;
 }
 
+function examSetup(){
+  const s=getSet(view.id),n=s.questions.length;
+  return `<div class="top"><button onclick="go({name:'detail',id:'${s.id}'})">← Zpět</button></div>
+  <h1>🎓 Exam mode</h1><div class="mute">${esc(s.title)}</div>
+  <div class="card mute">Zkouška naostro: bez nápovědy a bez okamžitého vyhodnocení. Odpovědi můžeš měnit a vracet se mezi otázkami. Správné odpovědi a vysvětlení uvidíš až po dokončení. Výsledek se zapíše do historie jako zkouška.</div>
+  <label for="en">Počet otázek (1–${n})</label><input id="en" type="number" inputmode="numeric" min="1" max="${n}" value="${n}">
+  <label for="et">Časový limit v minutách (0 = bez limitu)</label><input id="et" type="number" inputmode="numeric" min="0" value="0">
+  <div class="row" style="margin-top:14px"><button class="p" onclick="startExam('${s.id}')">Začít zkoušku</button></div>`;
+}
+function startExam(id){
+  const s=getSet(id),n=Math.max(1,Math.min(s.questions.length,parseInt(document.getElementById('en').value)||s.questions.length)),min=Math.max(0,parseInt(document.getElementById('et').value)||0);
+  const queue=shuffle(s.questions.map((_,i)=>i)).slice(0,n);
+  clearInterval(examTimer);
+  view={name:'exam',setId:id,phase:'q',queue,perms:queue.map(qi=>shuffle(s.questions[qi].options.map((_,i)=>i))),answers:{},pos:0,startedAt:Date.now(),endAt:min?Date.now()+min*60000:null};
+  if(min)examTimer=setInterval(tick,1000);
+  render();
+}
+function tick(){
+  if(view.name!=='exam'||view.phase!=='q'){clearInterval(examTimer);return}
+  const left=Math.max(0,Math.round((view.endAt-Date.now())/1000)),e=document.getElementById('tm');
+  if(e)e.textContent=mmss(left);
+  if(left<=0)finishExam(true);
+}
+function pick(k){view.answers[view.pos]=k;render()}
+function askFinish(){
+  const un=view.queue.length-Object.keys(view.answers).length;
+  if(confirm(un?`Nezodpovězeno: ${un}. Opravdu dokončit?`:'Dokončit a vyhodnotit zkoušku?'))finishExam();
+}
+function finishExam(timeout){
+  if(view.phase==='result')return;
+  clearInterval(examTimer);
+  const s=getSet(view.setId),st=s.stats||(s.stats={});
+  view.results=view.queue.map((qi,i)=>{
+    const q=s.questions[qi],k=view.answers[i],oi=k===undefined?undefined:view.perms[i][k],ok=oi===q.correct;
+    const t=st[qi]||(st[qi]={a:0,w:0,s:0,t:0});t.a++;t.t=Date.now();
+    if(ok)t.s++;else{t.w++;t.s=0}
+    return{qi,k,oi,ok};
+  });
+  view.sec=Math.round((Date.now()-view.startedAt)/1000);view.timeout=!!timeout;
+  data.attempts.push({id:uid(),setId:s.id,date:Date.now(),correct:view.results.filter(x=>x.ok).length,total:view.results.length,rounds:1,done:true,mode:'exam',sec:view.sec});
+  view.phase='result';save();render();
+}
+function examV(){
+  const s=getSet(view.setId);
+  if(view.phase==='result')return examResult(s);
+  const qi=view.queue[view.pos],q=s.questions[qi],perm=view.perms[view.pos],a=view.answers[view.pos],last=view.pos===view.queue.length-1;
+  const nav=view.queue.map((_,i)=>`<button class="dot ${view.answers[i]!==undefined?'on':''} ${i===view.pos?'cur':''}" onclick="view.pos=${i};render()">${i+1}</button>`).join('');
+  const opts=perm.map((oi,k)=>`<button class="opt ${a===k?'sel':''}" onclick="pick(${k})"><b>${L[k]}</b><span>${esc(q.options[oi])}</span></button>`).join('');
+  return `<div class="top"><button onclick="if(confirm('Ukončit zkoušku bez uložení?'))go({name:'detail',id:'${s.id}'})">✕</button>
+  <span class="mute">Exam mode · ${view.pos+1} / ${view.queue.length}</span>${view.endAt?`<b id="tm">${mmss(Math.max(0,Math.round((view.endAt-Date.now())/1000)))}</b>`:'<span></span>'}</div>
+  <div class="navs">${nav}</div>
+  <h2 style="font-size:1.25rem;line-height:1.35">${esc(q.q)}</h2>${opts}
+  <div class="row" style="margin-top:12px"><button ${view.pos===0?'disabled':''} onclick="view.pos--;render()">← Zpět</button><div class="sp"></div>${last?'':`<button class="p" onclick="view.pos++;render()">Další →</button>`}</div>
+  <div style="margin-top:14px"><button class="${last?'p':''}" style="width:100%" onclick="askFinish()">Dokončit zkoušku</button></div>`;
+}
+function examResult(s){
+  const r=view.results,ok=r.filter(x=>x.ok).length,n=r.length,p=Math.round(100*ok/n),bad=r.filter(x=>!x.ok);
+  const review=bad.map(x=>{const q=s.questions[x.qi];return `<div class="card"><b>${esc(q.q)}</b>
+    <div class="fb bad" style="margin:8px 0">${x.k===undefined?'Nezodpovězeno':'Tvoje odpověď: <span>'+esc(q.options[x.oi])+'</span>'}</div>
+    <div class="fb ok">Správně: <span>${esc(q.options[q.correct])}</span>${q.explanation?'<br><span>'+esc(q.explanation)+'</span>':''}</div></div>`}).join('');
+  return `<div class="card"><div class="big">${p} %</div><div class="mute">${ok} z ${n} správně · čas ${mmss(view.sec)}${view.timeout?' (vypršel limit)':''}</div></div>
+  <div class="row">${bad.length?`<button class="p" onclick="start('${s.id}','fix',${JSON.stringify(bad.map(x=>x.qi))});render()">Procvičit chyby</button>`:''}
+  <button onclick="go({name:'examsetup',id:'${s.id}'})">Znovu</button><button onclick="go({name:'detail',id:'${s.id}'})">Zpět na set</button></div>
+  ${bad.length?`<h2 style="margin-top:16px">Chyby (${bad.length})</h2>${review}`:'<div class="card">Bez jediné chyby 🎉</div>'}`;
+}
 function imp(){
   return `<div class="top"><button onclick="go({name:'home'})">← Zpět</button></div><h1>Nový set</h1>
   <p class="mute">Vlož JSON, který ti vytvořím v chatu. Můžeš vložit i víc setů najednou (pole).</p>
@@ -294,7 +367,7 @@ function saveCfg(){
   localStorage.setItem(CFG,JSON.stringify(cfg));go({name:'home'});sync(true);
 }
 
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view.name!=='quiz')sync()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view.name!=='quiz'&&view.name!=='exam')sync()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.addEventListener('online',()=>sync());
 render();sync();
